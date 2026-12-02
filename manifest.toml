@@ -1,0 +1,202 @@
+# What a verified workstation contains. Review changes like code; unknown keys are errors.
+# Anything marked UNCONFIRMED could not be checked against upstream when this was written.
+# 'pin' and 'apply' stop with a clear message if such a value is wrong.
+schema = 1
+
+[platform]
+release = "13"
+codename = "trixie"
+# Files of these packages must match the package records before anything is installed.
+integrity_packages = [
+  "apt", "base-files", "ca-certificates", "coreutils", "debian-archive-keyring", "dpkg",
+  "libapt-pkg7.0", "libc6", "libpython3.13-minimal", "libpython3.13-stdlib", "libssl3t64",
+  "python3.13-minimal", "sqv", "util-linux",
+]
+
+[trust.debian]
+keyring = "/usr/share/keyrings/debian-archive-keyring.pgp"
+# Debian 13 primary key fingerprints as listed on https://ftp-master.debian.org/keys.html
+# (read 2026-11-27). Confirm them through a second channel before you rely on them.
+signers = [
+  "04B54C3CDCA79751B16BC6B5225629DF75B188BD",  # archive signing key
+  "5E04A1E3223A19A20706E20F9904613D4CCE68C6",  # security archive signing key
+  "41587F7DB8C774BCCF131416762F67A0B2C39DE4",  # stable release key
+]
+
+[trust.qubes]
+# UNCONFIRMED path (follows the 4.2 naming): see 'Signed-By' under /etc/apt/sources.list.d/.
+keyring = "/usr/share/keyrings/qubes-archive-keyring-4.3.gpg"
+# Empty on purpose: a Qubes template is refused until you add the fingerprint of the
+# Qubes OS 4.3 Debian packages signing key, checked against the Qubes security pack.
+# A community forum post gives 1B496066C096FE93D4CF0A6E720415900AB8C804; that is not proof.
+signers = []
+
+[trust.source]
+# Verifies toolkit.sig against this exact copy (see README, 'Verify the toolkit
+# automatically'), instead of only the manual fingerprint compare.
+# Empty on purpose: until you add a signer here and ship a matching toolkit.sig next to
+# this file, 'apply'/'verify'/'rollback' fall back to the manual compare alone.
+keyring = "/opt/redteam-toolkit/trust/release-keyring.pgp"  # a keyring you create yourself
+signers = []
+
+[policy]
+# 'pin' refuses files uploaded more recently than this, leaving time for a hijacked
+# release to be noticed.
+min_age_days = 7
+# Installed packages accepted although no signed index offers them. Each is an exception.
+unverified_allowed = []
+
+# ---------------------------------------------------------------- Debian packages ------
+# 'start' must print 'expect' when run as an unprivileged user without network.
+
+[[apt]]
+package = "nmap"
+start = ["/usr/bin/nmap", "--version"]
+expect = "Nmap version"
+
+[[apt]]
+package = "sqlmap"
+start = ["/usr/bin/sqlmap", "-h"]
+expect = "Usage:"
+
+[[apt]]
+package = "hydra"
+start = ["/usr/bin/hydra", "-h"]
+expect = "Hydra v"
+
+[[apt]]
+package = "john"
+start = ["/usr/sbin/john"]  # Debian installs it in sbin
+expect = "John the Ripper"
+
+[[apt]]
+package = "python3-impacket"
+start = ["/usr/bin/python3", "-I", "-c", "import impacket.smbconnection; print('impacket loads')"]
+expect = "impacket loads"
+
+[[apt]]
+enabled = false
+package = "masscan"
+start = ["/usr/bin/masscan", "--version"]
+expect = "Masscan version"
+
+[[apt]]
+enabled = false
+package = "aircrack-ng"
+start = ["/usr/bin/aircrack-ng", "--help"]
+expect = "Aircrack-ng"
+
+# ---------------------------------------------------------------- upstream releases ----
+# Versions are the newest ones that could be confirmed, not necessarily the newest that
+# exist: 'pin' prints upstream's latest release for each tool.
+
+[[release]]
+name = "nuclei"
+repo = "projectdiscovery/nuclei"
+version = "3.10.0"  # the 2026 security fixes start here
+tag = "v{version}"
+asset = "nuclei_{version}_linux_amd64.zip"  # UNCONFIRMED name
+format = "zip"
+member = "nuclei"
+install_as = "nuclei"
+start = ["-version", "-duc"]
+
+[[release]]
+name = "httpx"
+repo = "projectdiscovery/httpx"
+version = "1.8.0"
+tag = "v{version}"
+asset = "httpx_{version}_linux_amd64.zip"  # UNCONFIRMED name
+format = "zip"
+member = "httpx"
+install_as = "httpx-toolkit"  # Debian's python3-httpx already provides a command named httpx
+start = ["-version", "-duc"]
+
+[[release]]
+name = "katana"
+repo = "projectdiscovery/katana"
+version = "1.4.0"
+tag = "v{version}"
+asset = "katana_{version}_linux_amd64.zip"  # UNCONFIRMED name
+format = "zip"
+member = "katana"
+install_as = "katana"
+start = ["-version", "-duc"]
+
+[[release]]
+name = "naabu"
+repo = "projectdiscovery/naabu"
+version = "2.7.0"
+tag = "v{version}"
+asset = "naabu_{version}_linux_amd64.zip"  # UNCONFIRMED name
+format = "zip"
+member = "naabu"
+install_as = "naabu"
+start = ["-version", "-duc"]
+
+[[release]]
+name = "subfinder"
+repo = "projectdiscovery/subfinder"
+version = "2.17.0"
+tag = "v{version}"
+asset = "subfinder_{version}_linux_amd64.zip"
+format = "zip"
+member = "subfinder"
+install_as = "subfinder"
+start = ["-version", "-duc"]
+
+[[release]]
+name = "ffuf"
+repo = "ffuf/ffuf"
+version = "2.3.0"
+tag = "v{version}"
+asset = "ffuf_{version}_linux_amd64.tar.gz"
+checksums = "ffuf_{version}_checksums.txt"  # UNCONFIRMED name
+format = "tar.gz"
+member = "ffuf"
+install_as = "ffuf"
+start = ["-V"]
+
+[[release]]
+name = "chisel"
+repo = "jpillora/chisel"
+version = "1.12.0"
+tag = "v{version}"
+asset = "chisel_{version}_linux_amd64.gz"
+format = "gz"
+install_as = "chisel"
+start = ["--version"]
+
+[[release]]
+name = "ligolo-proxy"
+repo = "nicocha30/ligolo-ng"
+version = "0.9.2"
+tag = "v{version}"
+asset = "ligolo-ng_proxy_{version}_linux_amd64.tar.gz"
+format = "tar.gz"
+member = "proxy"
+install_as = "ligolo-proxy"
+start = ["-version"]  # UNCONFIRMED flag
+
+[[release]]
+name = "linpeas"
+repo = "peass-ng/PEASS-ng"
+version = "20261122-25957cb1"
+tag = "{version}"
+asset = "linpeas.sh"
+format = "raw"
+install_as = "linpeas.sh"  # data: a script to copy to a target, never run or put on PATH here
+
+[[release]]
+enabled = false
+name = "amass"
+repo = "owasp-amass/amass"
+version = "5.1.1"
+tag = "v{version}"
+asset = "amass_Linux_amd64.zip"
+format = "zip"
+member = "amass_Linux_amd64/amass"
+install_as = "amass"
+start = ["-version"]
+
+# Not included, on purpose (see README): NetExec, BloodHound, Sliver, gobuster, bettercap.

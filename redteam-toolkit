@@ -1,0 +1,14 @@
+#!/usr/bin/python3 -IS
+"""Entry point. -I ignores PYTHON* variables; -S loads no site packages or .pth files."""
+
+import os
+import sys
+
+# Run exactly the reviewed source: byte code lying beside it is never loaded.
+sys.dont_write_bytecode = True
+sys.pycache_prefix = "/nonexistent"
+sys.path.append(os.path.dirname(os.path.realpath(__file__)))
+
+from rtk.cli import main  # noqa: E402
+
+sys.exit(main())
