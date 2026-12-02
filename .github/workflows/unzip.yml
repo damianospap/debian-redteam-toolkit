@@ -1,0 +1,70 @@
+name: unzip
+
+on:
+  workflow_dispatch:
+    inputs:
+      archive:
+        description: Zip file to unpack (path in the repository)
+        default: redteam-toolkit.zip
+        required: true
+      sha256:
+        description: Expected SHA-256 of the zip
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Inputs reach the scripts only as variables, never as script text.
+    env:
+      ARCHIVE: ${{ inputs.archive }}
+      SHA256: ${{ inputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verify and unpack
+        run: |
+          actual=$(sha256sum "./$ARCHIVE")
+          if [[ ${actual%% *} != "${SHA256,,}" ]]; then
+            echo "::error::SHA-256 mismatch: expected '$SHA256', found ${actual%% *}"
+            exit 1
+          fi
+
+          # A symbolic link could redirect writes outside the target folder.
+          listing=$(zipinfo "./$ARCHIVE")
+          if grep -q '^l' <<<"$listing"; then
+            echo "::error::refused: the zip contains symbolic links"
+            exit 1
+          fi
+
+          # No -q: unzip then fails if it had to rewrite a path. No input: any prompt fails.
+          unpacked=$(mktemp -d)
+          unzip "./$ARCHIVE" -d "$unpacked" </dev/null
+
+          # .git entries could run code here; workflow changes must be made by a person.
+          forbidden=$(find "$unpacked" -iname .git -o -iname .github)
+          if [[ -n $forbidden ]]; then
+            echo "::error::refused: the zip contains .git or .github entries"
+            exit 1
+          fi
+
+          # Commit the contents of a single wrapping folder, not the folder itself.
+          shopt -s dotglob
+          top=("$unpacked"/*)
+          if [[ ${#top[@]} -eq 1 && -d ${top[0]} ]]; then
+            unpacked=${top[0]}
+          fi
+
+          git rm --quiet -- "$ARCHIVE"
+          cp -a "$unpacked"/* .
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all --force # a .gitignore must not silently drop files
+          git commit -m "Unpack $ARCHIVE" -m "sha256: ${SHA256,,}"
+          git push
